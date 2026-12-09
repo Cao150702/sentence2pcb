@@ -1,0 +1,8 @@
+{
+  "pcbUuid": "<PCB_UUID>",
+  "marginMil": 60,
+  "layers": [
+    1,
+    2
+  ]
+}

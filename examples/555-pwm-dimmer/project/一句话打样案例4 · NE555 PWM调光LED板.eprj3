@@ -1,0 +1,90 @@
+{
+  "name": "一句话打样案例4 · NE555 PWM调光LED板",
+  "owner_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "creator_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "created_at": "2026-12-09 12:39:49",
+  "updated_at": "2026-12-09 12:39:49",
+  "modifier_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "content": "sentence2pcb case4: NE555 + potentiometer PWM LED dimmer, USB-C 5V",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "boards": [],
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "441e9cd9257d7b51",
+  "branch_uuid": "",
+  "pcb_count": 0,
+  "format": "folder",
+  "profile": {
+    "boards": {
+      "d2a5f03714ff8f5f": {
+        "uuid": "d2a5f03714ff8f5f",
+        "title": "Board1",
+        "zIndex": 28
+      }
+    },
+    "schematics": {
+      "8f6d10d7ea267908": {
+        "uuid": "8f6d10d7ea267908",
+        "name": "Schematic1",
+        "board": "d2a5f03714ff8f5f",
+        "source": "",
+        "version": "1796791369353",
+        "updateTime": 1796791369353
+      }
+    },
+    "sheets": {
+      "beea6116aaa0c6fa": {
+        "uuid": "beea6116aaa0c6fa",
+        "title": "P1",
+        "schematic_uuid": "8f6d10d7ea267908",
+        "zIndex": 1,
+        "source": "",
+        "version": "1796791369353",
+        "updateTime": 1796791369353
+      }
+    },
+    "pcbs": {
+      "fac81560a35843f9": {
+        "uuid": "fac81560a35843f9",
+        "title": "PCB1",
+        "board": "d2a5f03714ff8f5f",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1796791427077",
+        "updateTime": 1796791427077
+      }
+    },
+    "panels": {},
+    "blockSymbols": {},
+    "owner": {
+      "uuid": "0819f05c4eef4c71ace90d822a990e87"
+    },
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "441e9cd9257d7b51",
+    "settings": {
+      "UNIVERSAL": {
+        "dataType": "UNIVERSAL",
+        "data": {
+          "allowLibRename": true,
+          "defaultNetName": true,
+          "wireMultipleNet": true,
+          "netFlagCrossLayerConnection": true,
+          "netLabelCrossPageConnection": true,
+          "busGenerateNetClass": true,
+          "relevanceDisplayRow": "SINGLE",
+          "relevanceBelongSchPage": "NAME",
+          "relevanceLocation": "ZONE",
+          "multipartCrossLayer": true,
+          "nonElectronicAddIntoBom": false,
+          "nonElectronicUpdatePcb": false
+        }
+      }
+    }
+  }
+}
