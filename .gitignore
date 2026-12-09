@@ -13,6 +13,8 @@ node_modules/
 # 嘉立创EDA 工程临时产物（按需调整）
 *.lceda-bak
 *.zip
+# 示例的 Gerber 包需要入库
+!examples/**/*.zip
 
 # 日志
 *.log
