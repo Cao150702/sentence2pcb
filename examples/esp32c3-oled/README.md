@@ -109,7 +109,7 @@ scripts/eda.sh invoke --session "$S" --code-file skill/templates/export_all.js \
 - **PCB 里 `getState_Footprint()` 拿到的是工程内副本**：其 `lib_Footprint.getGeometry` 返回 `undefined`。必须 `comp.getState_Component().uuid.name` → `lib_Device.search(name)` → `dev.footprint`（系统库 UUID）→ `lib_Footprint.getGeometry` 才能读到 `fullBBox/bodyBBox/pads`。
 - **删器件≠清标签**：`sch_PrimitiveComponent.delete` 不会删除该器件自动生成的网络标签 30 单位 stub 引线；反复重建会让新旧标签合并成 `$1Nxx` 报 `ONENETNAME`。重建原理图前应整工程重置（`create_project.js --args '{"projectUuid":"..."}'`）。
 - **A4 图框 1170×825 单位（10mil）**：边缘放置的模组若引脚朝外，标签+30 单位 stub 会越出图框触发 `OBJECTOUTSIDESHEET`。把边缘器件旋转 180°（引脚朝内）即可；本次 OLED1 即旋转 180°。
-- **ESP32-C3-MINI-1 引脚多、GND 多**：22 个 GND、26 个 NC，属于正常；90 个标签是本设计引脚归属总数（含 CH340C 的 12 个已连脚）。
+- **ESP32-C3-MINI-1 引脚多、GND 多**：22 个 GND、26 个 NC，属于正常；90 个标签是本设计引脚归属总数（其中 CH340C 占 7 个已连脚：GND/TXD/RXD/V3/D+/D−/VCC）。
 - **一次 invoke 的预算**：21 器件的 `pcb_flow` 一次性跑（prepare+route+finish）超过单次 570s 客户端预算被终止，但编辑器里的布线任务继续跑完（结果 0 飞线），随后单独 `stage:"finish"` 校验并保存即可——模板已按 `prepare/route/finish` 分阶段设计。
 - **自动布局尺寸取舍**：v2 布局比 v1 更紧凑（61.8×52.4 vs 63.3×59.9）；自动布局有随机性，每次板框不同。若要更小需人工旋转/贴边放置模块（本案例保持全自动流程）。
 - 其余与案例②④相同：`ULTRA_FAST` 布线引擎质量差（模板默认经典 `COMPLETION`）；`getAutoJobStatus` 返回 `state` 字段；Gerber 落盘无 `.zip` 扩展名（`export_all.js` 已处理）；BOM/PnP 为 UTF-16LE + TAB；会话空闲 2–4 分钟失效。
