@@ -5,7 +5,7 @@ description: 把一句中文硬件需求变成嘉立创EDA专业版（EasyEDA Pr
 
 # sentence2pcb · 一句话打样
 
-> 状态：**v0.2**（2026-12-09；案例①②③ 均已用同一套 CLI 闭环跑通，常用操作已抽成 [`templates/`](templates/) 四个模板脚本）。
+> 状态：**v0.3**（2026-12-09；案例①②③v2④ 均已用同一套 CLI 闭环跑通；四个模板经「全新空白工程清场复跑」补丁：create_project 异步默认文档清场/原地重置、build_schematic 非空页防重入、pcb_flow 分阶段）。
 > 目标：一句需求 → `.eprj3` 工程 → 原理图 → PCB（布局/布线/DRC）→ Gerber/BOM/坐标 → 下单前检查。
 
 ## 1. 何时用
@@ -22,11 +22,12 @@ description: 把一句中文硬件需求变成嘉立创EDA专业版（EasyEDA Pr
 |---|---|---|---|---|
 | ① 555 呼吸灯 POC | 「做个 555 呼吸灯板」 | 7 器件 / 7 网络 | PCB DRC 0，Gerber+BOM+坐标 | [examples/555-breathing-led](../examples/555-breathing-led/) |
 | ② Type-C 锂电 555 呼吸灯 | 「做一个 Type-C 供电、3.7V 锂电池充放电、555 呼吸灯的小板」 | 24 器件 / 20 网络 | PCB DRC 0，0 飞线，284 段线+21 过孔 | [examples/lipo-555-usbc](../examples/lipo-555-usbc/) |
-| ③ ESP32-C3 + 0.96" OLED | 「做一个 USB-C 供电的 ESP32-C3 + 0.96 寸 I2C OLED 显示小板」 | 18 器件 / 9 网络 | PCB DRC 0，0 飞线，194 段线+2 过孔 | [examples/esp32c3-oled](../examples/esp32c3-oled/) |
+| ③ ESP32-C3 + 0.96" OLED（v2：CH340C 烧录口） | 「做一个 USB-C 供电的 ESP32-C3 + 0.96 寸 I2C OLED 显示小板」（v2 补 USB-UART） | 21 器件 / 14 网络 | PCB DRC 0，0 飞线，280 段线+20 过孔 | [examples/esp32c3-oled](../examples/esp32c3-oled/) |
+| ④ NE555 + 电位器 PWM 调光 LED | 「做一个 NE555 + 电位器 PWM 调光的 LED 板」 | 17 器件 / 13 网络 | PCB DRC 0，0 飞线，160 段线+12 过孔 | [examples/555-pwm-dimmer](../examples/555-pwm-dimmer/) |
 
-三份 README 均含设计说明、BOM 表、结果表与 CLI 复现步骤；`project/` 为可直接打开的完成态工程。
+四份 README 均含设计说明、BOM 表、结果表与 CLI 复现步骤；`project/` 为可直接打开的完成态工程，`args/` 为模板参数 JSON（案例③v2、④）。
 
-## 1.6 模板脚本（v0.2 新增）
+## 1.6 模板脚本（v0.2 新增，v0.3 补强）
 
 [`templates/`](templates/) 下四个模板把案例②③验证过的操作固化下来，`--args` 传 JSON：
 
@@ -43,10 +44,18 @@ scripts/eda.sh invoke --session $S --code-file skill/templates/export_all.js \
 
 | 模板 | 覆盖 | 内置的踩坑防护 |
 |---|---|---|
-| `create_project.js` | Phase 1 | 自动清默认 Board/Panel 并重建 Sch+Page+Pcb+Board |
-| `build_schematic.js` | Phase 3 | 30 单位 stub 几何预检（跨网重叠即抛错）；自动删多余图页 |
-| `pcb_flow.js` | Phase 4 | 自动布局作业模型；板框按封装 fullBBox（含模组本体）；经典 COMPLETION 布线 |
+| `create_project.js` | Phase 1 | **v0.3**：settle 轮询清默认文档（两轮静默）+ 建后清扫 + 断言恰好 1 Board/1 Page；支持 `{"projectUuid":"<uuid>"}` **原地重置**已存在的空白工程 |
+| `build_schematic.js` | Phase 3 | 30 单位 stub 几何预检（跨网重叠即抛错）；自动删多余图页；**v0.3**：非空图页守卫（防重入叠加） |
+| `pcb_flow.js` | Phase 4 | 自动布局作业模型；板框按封装 fullBBox（含模组本体）；经典 COMPLETION 布线；**v0.3**：`stage:"prepare"/"route"/"finish"` 三段式，单次 invoke 超时后可挂接已完成作业 |
 | `export_all.js` | Phase 5+6 | 导出前查重（不覆盖已存在文件）；Gerber 自动补 .zip |
+
+分段调用示例（大板/慢机推荐）：
+
+```bash
+scripts/eda.sh invoke --session $S --code-file skill/templates/pcb_flow.js --args '{"pcbUuid":"...","stage":"prepare"}'
+scripts/eda.sh invoke --session $S --code-file skill/templates/pcb_flow.js --args '{"pcbUuid":"...","stage":"route"}'   # 返回 routeJobId；可能比 invoke 活得久
+scripts/eda.sh invoke --session $S --code-file skill/templates/pcb_flow.js --args '{"pcbUuid":"...","stage":"finish"}'  # 等作业完成 + DRC + 保存
+```
 
 ## 2. 输入 / 输出契约
 
@@ -98,7 +107,10 @@ scripts/eda.sh invoke --session $S --code-file skill/templates/export_all.js \
 → 自动生成的默认 Board1/Panel1 用 `deleteBoard/deleteSchematic/deletePcb/deletePanel` 清掉
 → `dmt_Schematic.createSchematic()` + `dmt_Pcb.createPcb()` + `dmt_Board.createBoard(sch, pcb)`。
 
-> 完整实现见 [`templates/create_project.js`](templates/create_project.js)（案例②③均用它跑通）。
+⚠️ **默认文档是异步出现的**（v0.3 新坑）：全新工程 `openProject+waitForReady` 返回时文档树可能还是空的，编辑器随后才补建默认 Board/Schematic/PCB/Panel。删早了会留下 `Board1` + `Board1_1` 两个板、默认图页和新图页叠加。必须「settle 轮询：每秒清一次，连续两轮为空再建」，建完再扫一遍外部残留并断言最终恰好 1 Board / 1 Page。
+⚠️ `dmt_Project.deleteProject(uuid)` 在本环境恒返回 `false`（删不掉工程）。要重跑同一块空白板，用 `create_project.js --args '{"projectUuid":"<uuid>"}'` **原地重置**（打开 → 清空 → 重建 Sch/Pcb/Board）。
+
+> 完整实现见 [`templates/create_project.js`](templates/create_project.js)（案例②③④、③v2 均用它跑通）。
 
 ### Phase 2 · 选型（系统库，匿名可用）
 1. `lib_LibrariesList.getSystemLibraryUuid()` 拿系统库 uuid；
@@ -117,11 +129,11 @@ scripts/eda.sh invoke --session $S --code-file skill/templates/export_all.js \
 6. 保存：`sch_Document.save()` + `sch_SourceDocument.waitForPersistReady()` + `waitForAllDocsConsistent()`；
 7. 质量门：`sch_Drc.check(true,false,true)` 无 error；`getNetlistFile` 校验网络与引脚归属。
 
-> 完整实现见 [`templates/build_schematic.js`](templates/build_schematic.js)。
-> **重建原理图前必须整工程重置**（`templates/create_project.js` 重跑一遍）：`sch_PrimitiveComponent.delete` 只删器件，不删其网络标签和 30 单位 stub 引线，残留标签会让新图合并出 `$1Nxx` 网络并报 `ONENETNAME`。若必须原地清，用 `sch_SourcePrimitiveAttribute.removeNetLabel({projectId, schematicName, pageName, primitiveId})` 逐个移除。
+> 完整实现见 [`templates/build_schematic.js`](templates/build_schematic.js)（v0.3 起带**非空图页守卫**：打开图页先数器件，>0 直接抛错并提示重置——模板只增不改，失败后重跑会叠出第二套器件）。
+> **重建原理图前必须整工程重置**（`templates/create_project.js --args '{"projectUuid":"..."}'` 原地清空重建）：`sch_PrimitiveComponent.delete` 只删器件，不删其网络标签和 30 单位 stub 引线，残留标签会让新图合并出 `$1Nxx` 网络并报 `ONENETNAME`。若必须原地清，用 `sch_SourcePrimitiveAttribute.removeNetLabel({projectId, schematicName, pageName, primitiveId})` 逐个移除。
 
 ### Phase 4 · PCB
-> 整段已封装为 [`templates/pcb_flow.js`](templates/pcb_flow.js)，一次 invoke 跑 import→布局→板框→布线→DRC。
+> 整段已封装为 [`templates/pcb_flow.js`](templates/pcb_flow.js)：小板上一次 invoke 跑 import→布局→板框→布线→DRC；大板（≥20 器件）用 `stage:"prepare"/"route"/"finish"` 分三次（v0.3）。**布线作业在编辑器内运行，可能比一次 invoke 的客户端预算活得久**——客户端被终止不代表失败，等编辑器布完再跑 `finish` 校验+保存即可（案例③ v2 实测：570s 客户端被终止，随后 0 飞线、DRC 0）。
 
 1. `pcb_Document.importChanges(undefined, true)`（`force=true` 免弹窗）导入全部封装；
 2. **自动布局**：`pcb_Document.startAutoLayout()`（无参，返回 `{jobId}`）→ 轮询 `getAutoJobStatus(jobId)` 到 `completed`。注意：布局只按**焊盘**紧凑排列，模组/模块类器件的**本体**不参与，可能压在别的器件上或探出板框；
@@ -173,6 +185,10 @@ const net = await eda.pcb_ManufactureData.getNetlistFile('POC_NET', 'Protel2');
 | 原理图 DRC 报 `OBJECTOUTSIDESHEET` | A4=1170×825 单位；边缘器件的标签+stub 越框：旋转 180° 让引脚朝内，或整体内移 |
 | 板框画好后模组本体仍悬在板外 | 焊盘包围盒不含本体：改按封装 `fullBBox`（`lib_Device.search → dev.footprint → lib_Footprint.getGeometry`）求并集（见 Phase 4） |
 | `lib_Footprint.getGeometry(comp.getState_Footprint())` 返回 undefined | 拿到的 footprint 是工程内副本；必须经 `lib_Device.search(器件名)` 取系统库里的 `dev.footprint` 再查 |
+| 全新工程里出现两个 Board（Board1 + Board1_1）/ 两个图页 | 默认文档是 `openProject` 之后**异步**补建的，旧模板删早了：用 v0.3 `create_project.js`（settle 轮询两轮静默 + 最终清扫 + 断言 1 Board/1 Page） |
+| `build_schematic.js` 重跑后器件翻倍 / 网络变 `$1Nxx` | 模板只增不改；v0.3 起非空页直接抛错。先 `create_project.js --args '{"projectUuid":"..."}'` 原地重置再 build |
+| `dmt_Project.deleteProject(uuid)` 恒返回 `false` | 本环境 CLI 删不掉工程：改为「打开 → 清空 → 重建」（`create_project.js` 的 `projectUuid` 复用路径） |
+| `pcb_flow` 一次 invoke 跑到 570s 被客户端终止（exit 137 / 无输出） | 布线作业仍在编辑器内继续并会正常完成：改用 `stage:"prepare"/"route"/"finish"` 分段；客户端死后再跑 `finish` 校验布线结果、DRC 与保存 |
 | 会话空闲 2–4 分钟后失效 | 按「大步骤整批 invoke」设计脚本；长作业（布线）先拿 `jobId` 再分次轮询，工程数据已落盘不丢 |
 
 ## 6. 质量门（必须全过才算完成）
@@ -199,5 +215,6 @@ const net = await eda.pcb_ManufactureData.getNetlistFile('POC_NET', 'Protel2');
 - 本仓库能力矩阵：[../docs/capability-matrix.md](../docs/capability-matrix.md)
 - 案例① 555 呼吸灯：[../examples/555-breathing-led/](../examples/555-breathing-led/)
 - 案例② Type-C 锂电 555 呼吸灯：[../examples/lipo-555-usbc/](../examples/lipo-555-usbc/)
-- 案例③ ESP32-C3 + 0.96" OLED：[../examples/esp32c3-oled/](../examples/esp32c3-oled/)
+- 案例③ ESP32-C3 + 0.96" OLED（v2 含 CH340C USB-UART）：[../examples/esp32c3-oled/](../examples/esp32c3-oled/)
+- 案例④ NE555 + 电位器 PWM 调光 LED：[../examples/555-pwm-dimmer/](../examples/555-pwm-dimmer/)
 - 模板脚本：[templates/](templates/)（create_project / build_schematic / pcb_flow / export_all）
