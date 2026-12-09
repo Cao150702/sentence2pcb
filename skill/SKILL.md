@@ -36,12 +36,13 @@ description: 把一句中文硬件需求变成嘉立创EDA专业版（EasyEDA Pr
 ## 3. 环境前提
 
 ```bash
-B='/Applications/嘉立创EDA(专业版).app/Contents/MacOS/LCEDA-Pro'   # macOS
-"$B" doctor          # connected:true 且 versionMatch:true
-"$B" mode query      # HALF_OFFLINE 即可（无需登录）
+# 所有 CLI 调用一律走封装脚本（自动修正 TMPDIR，见下）
+./scripts/eda.sh doctor          # connected:true 且 versionMatch:true
+./scripts/eda.sh mode query      # HALF_OFFLINE 即可（无需登录）
 ```
 
-- **只开一个实例**：`pkill -x LCEDA-Pro; sleep 2; "$B" open --path <工程>`；多实例会抢本地桥导致 `SESSION_NOT_FOUND`。
+- **TMPDIR 必须是短路径（重要坑）**：EDA 的本地桥 socket 固定放 `$TMPDIR/JLCEDAPro279b5217.sock`；macOS AF_UNIX 路径上限 104 字节。自动化环境（Linger 等）的超长 TMPDIR 会让 socket 绑不上，表现为 `SPAWN_OWNER_TIMEOUT`、`doctor` 永远 `connected:false`、GUI 起不来。`scripts/eda.sh` 内部 `export TMPDIR=$(getconf DARWIN_USER_TEMP_DIR)`，GUI 也必须用 `scripts/eda.sh open` 在相同 TMPDIR 下拉起（`open -a` 走 launchd 环境，TMPDIR 不一致时桥接对不上）。
+- **只开一个实例**：`pkill -x LCEDA-Pro; sleep 2; ./scripts/eda.sh open --path <工程>`；多实例会抢本地桥导致 `SESSION_NOT_FOUND`。
 - 每个动作 = 一次 `invoke --session <id> --code-file <js>`；脚本里 `return` 的对象就是证据。
 - `invoke` 的 `ok:true` 只代表 JS 跑完，业务结果要看返回值。
 
@@ -106,6 +107,7 @@ const pnp = await eda.pcb_ManufactureData.getPickAndPlaceFile('POC_PnP', 'csv');
 
 | 症状 | 处理 |
 |---|---|
+| `SPAWN_OWNER_TIMEOUT` / `doctor` 永连不上 / GUI 无窗口 | TMPDIR 过长导致 socket 绑不上：改用 `scripts/eda.sh`（自动 `TMPDIR=$(getconf DARWIN_USER_TEMP_DIR)`），并用它 `open` 拉起 GUI |
 | `SESSION_NOT_FOUND` | `pkill -x LCEDA-Pro`，重开单实例工程，从未完成 Phase 继续（工程已落盘） |
 | `importChanges` 返回 false | 确认 PCB 文档已打开并激活（`openDocument` + `waitForDocumentReady`） |
 | 自动布线卡在 fan-out | 确认板框已画、器件全在板内、目标 PCB 为当前激活文档 |
