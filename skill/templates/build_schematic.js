@@ -41,6 +41,16 @@ const pageUuid = board.schematic.page[0].uuid;
 out.tabId = await eda.dmt_EditorControl.openDocument(pageUuid);
 out.docReady = await eda.dmt_EditorControl.waitForDocumentReady(out.tabId);
 
+// 0) non-empty page guard: this template APPENDS. A failed/aborted earlier build leaves parts
+// (and their net labels) behind; re-running would stack a second copy and merge nets. The only
+// clean recovery is a full project reset — create_project.js now accepts {"projectUuid":"..."}.
+try {
+  const existing = await eda.sch_PrimitiveComponent.getAll(ESCH_PrimitiveComponentType.COMPONENT, false);
+  out.existingComponents = (existing || []).length;
+} catch (e) { out.existingComponents = -1; out.existingError = String(e && e.message || e); }
+if (out.existingComponents > 0) throw new Error('page not empty (' + out.existingComponents + ' components on ' + ctx.pageName + '); reset the project first: create_project.js --args \'{"projectUuid":"' + ctx.projectId + '"}\'');
+if (out.existingComponents < 0) throw new Error('cannot verify page is empty: ' + out.existingError);
+
 // 1) place components and read back pin geometry
 const placed = [];
 for (const t of parts) {
