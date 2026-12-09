@@ -5,7 +5,7 @@ description: 把一句中文硬件需求变成嘉立创EDA专业版（EasyEDA Pr
 
 # sentence2pcb · 一句话打样
 
-> 状态：**v0.1 骨架**（2026-12-09，案例① 555 呼吸灯已用同一套步骤 CLI 跑通）。
+> 状态：**v0.2**（2026-12-09；案例①②③ 均已用同一套 CLI 闭环跑通，常用操作已抽成 [`templates/`](templates/) 四个模板脚本）。
 > 目标：一句需求 → `.eprj3` 工程 → 原理图 → PCB（布局/布线/DRC）→ Gerber/BOM/坐标 → 下单前检查。
 
 ## 1. 何时用
@@ -15,6 +15,38 @@ description: 把一句中文硬件需求变成嘉立创EDA专业版（EasyEDA Pr
 - 需要复现/修改一个已有的 555、运放、MCU 小系统等练习板。
 
 不适用：需要在线选型比价、下单付款（这些必须人工，见 §7）。
+
+## 1.5 已有案例（全部为 CLI 闭环产物）
+
+| 案例 | 需求原句 | 规模 | 结果 | 目录 |
+|---|---|---|---|---|
+| ① 555 呼吸灯 POC | 「做个 555 呼吸灯板」 | 7 器件 / 7 网络 | PCB DRC 0，Gerber+BOM+坐标 | [examples/555-breathing-led](../examples/555-breathing-led/) |
+| ② Type-C 锂电 555 呼吸灯 | 「做一个 Type-C 供电、3.7V 锂电池充放电、555 呼吸灯的小板」 | 24 器件 / 20 网络 | PCB DRC 0，0 飞线，284 段线+21 过孔 | [examples/lipo-555-usbc](../examples/lipo-555-usbc/) |
+| ③ ESP32-C3 + 0.96" OLED | 「做一个 USB-C 供电的 ESP32-C3 + 0.96 寸 I2C OLED 显示小板」 | 18 器件 / 9 网络 | PCB DRC 0，0 飞线，194 段线+2 过孔 | [examples/esp32c3-oled](../examples/esp32c3-oled/) |
+
+三份 README 均含设计说明、BOM 表、结果表与 CLI 复现步骤；`project/` 为可直接打开的完成态工程。
+
+## 1.6 模板脚本（v0.2 新增）
+
+[`templates/`](templates/) 下四个模板把案例②③验证过的操作固化下来，`--args` 传 JSON：
+
+```bash
+scripts/eda.sh invoke --session $S --code-file skill/templates/create_project.js \
+  --args '{"name":"一句话打样案例X · 名称","slug":"case-x"}'
+scripts/eda.sh invoke --session $S --code-file skill/templates/build_schematic.js \
+  --args '{"parts":[...],"nets":{...},"nc":{...},"outDir":"...","netlistName":"X_NET"}'
+scripts/eda.sh invoke --session $S --code-file skill/templates/pcb_flow.js \
+  --timeout 900000 --args '{"pcbUuid":"...","marginMil":60}'
+scripts/eda.sh invoke --session $S --code-file skill/templates/export_all.js \
+  --args '{"pcbUuid":"...","outDir":"...","prefix":"CASE3"}'
+```
+
+| 模板 | 覆盖 | 内置的踩坑防护 |
+|---|---|---|
+| `create_project.js` | Phase 1 | 自动清默认 Board/Panel 并重建 Sch+Page+Pcb+Board |
+| `build_schematic.js` | Phase 3 | 30 单位 stub 几何预检（跨网重叠即抛错）；自动删多余图页 |
+| `pcb_flow.js` | Phase 4 | 自动布局作业模型；板框按封装 fullBBox（含模组本体）；经典 COMPLETION 布线 |
+| `export_all.js` | Phase 5+6 | 导出前查重（不覆盖已存在文件）；Gerber 自动补 .zip |
 
 ## 2. 输入 / 输出契约
 
@@ -66,6 +98,8 @@ description: 把一句中文硬件需求变成嘉立创EDA专业版（EasyEDA Pr
 → 自动生成的默认 Board1/Panel1 用 `deleteBoard/deleteSchematic/deletePcb/deletePanel` 清掉
 → `dmt_Schematic.createSchematic()` + `dmt_Pcb.createPcb()` + `dmt_Board.createBoard(sch, pcb)`。
 
+> 完整实现见 [`templates/create_project.js`](templates/create_project.js)（案例②③均用它跑通）。
+
 ### Phase 2 · 选型（系统库，匿名可用）
 1. `lib_LibrariesList.getSystemLibraryUuid()` 拿系统库 uuid；
 2. `lib_Device.search(关键词)` 拿候选（uuid / supplierId C 号 / 封装 / 符号）；
@@ -78,16 +112,34 @@ description: 把一句中文硬件需求变成嘉立创EDA专业版（EasyEDA Pr
 1. `dmt_EditorControl.openDocument(pageUuid)` + `waitForDocumentReady`；
 2. **放器件**：`sch_SourcePrimitiveComponent.add({ projectId, schematicName, pageName, libraryUuid, name, x, y, designator, rotation })`；
 3. **连线**：读取 `sch_SourcePin.getGeometry` 得到每个引脚连接点，在引脚点直接 `addNetLabel(net, x, y)` —— **网络标签即连接，无需画线**；
-4. 保存：`sch_Document.save()` + `sch_SourceDocument.waitForPersistReady()` + `waitForAllDocsConsistent()`；
-5. 质量门：`sch_Drc.check(true,false,true)` 无 error；`getNetlistFile` 校验网络与引脚归属。
+4. **stub 规则（必读）**：`addNetLabel` 会从引脚沿所在边向外自动画 **30 单位**引线。两个不同网络的 stub 若线段相交、或 stub 端点正好落在别的网络引脚上，会报「网络名冲突」。**落标签前先做几何预检**（`templates/build_schematic.js` 已内置：线段两两求交 + stub 端点对引脚）；
+5. **A4 图框 1170×825 单位（10mil）**：边缘器件若引脚朝外，标签+stub 会越框触发 `OBJECTOUTSIDESHEET`——把边缘器件旋转 180° 让引脚朝内；
+6. 保存：`sch_Document.save()` + `sch_SourceDocument.waitForPersistReady()` + `waitForAllDocsConsistent()`；
+7. 质量门：`sch_Drc.check(true,false,true)` 无 error；`getNetlistFile` 校验网络与引脚归属。
+
+> 完整实现见 [`templates/build_schematic.js`](templates/build_schematic.js)。
+> **重建原理图前必须整工程重置**（`templates/create_project.js` 重跑一遍）：`sch_PrimitiveComponent.delete` 只删器件，不删其网络标签和 30 单位 stub 引线，残留标签会让新图合并出 `$1Nxx` 网络并报 `ONENETNAME`。若必须原地清，用 `sch_SourcePrimitiveAttribute.removeNetLabel({projectId, schematicName, pageName, primitiveId})` 逐个移除。
 
 ### Phase 4 · PCB
+> 整段已封装为 [`templates/pcb_flow.js`](templates/pcb_flow.js)，一次 invoke 跑 import→布局→板框→布线→DRC。
+
 1. `pcb_Document.importChanges(undefined, true)`（`force=true` 免弹窗）导入全部封装；
-2. 布局：按模块就近摆放（`pcb_PrimitiveComponent.modify(id,{x,y,rotation})`）；POC 直接沿用了导入布局；
-3. 板框：`pcb_MathPolygon.createPolygon([x0,y0,'L',x1,y0,x1,y1,x0,y1,x0,y0])` + `pcb_PrimitivePolyline.create('', 11, poly, 10)`（layer 11 = 板框），边距 ≥ 150 mil；
-4. 布线：`pcb_Document.startAutoRouting({ optimization: ULTRA_FAST, engineConfig: { layers:[{id:1,dir:'V'},{id:2,dir:'H'}], classes:[…] } })`
-   → 轮询 `getAutoJobStatus(jobId)` 到 `completed`（几何只在正常结束时提交）；
-5. 质量门：`pcb_Drc.check(true,false,true)` 无违规；`getRatlines` 剩余 0；`pcb_Document.save()` 后核验 `.epcb2`。
+2. **自动布局**：`pcb_Document.startAutoLayout()`（无参，返回 `{jobId}`）→ 轮询 `getAutoJobStatus(jobId)` 到 `completed`。注意：布局只按**焊盘**紧凑排列，模组/模块类器件的**本体**不参与，可能压在别的器件上或探出板框；
+3. **板框**：不能只按焊盘包围盒（案例③的 OLED 模块本体 30×29mm 会悬出板外）。正确做法：逐器件取**封装整体包围盒**——
+   `comp.getState_Component().uuid.name` → `lib_Device.search(name)` → `dev.footprint{uuid,libraryUuid}` → `lib_Footprint.getGeometry(...).fullBBox`（含丝印/焊盘/3D 轮廓），按器件旋转角变换四角后求并集 + 边距（案例②③用 60mil）；再用
+   `pcb_MathPolygon.createPolygon([x0,y0,'L',x1,y0,x1,y1,x0,y1,x0,y0])` + `pcb_PrimitivePolyline.create('', 11, poly, 10)` 画到 layer 11（板框）。
+   ⚠️ PCB 里 `comp.getState_Footprint()` 拿到的是**工程内副本**，其 `lib_Footprint.getGeometry` 返回 `undefined`，必须经 `lib_Device.search` 回系统库查；
+4. **布线**：优先经典引擎（作业模型）：
+   ```js
+   const job = await eda.pcb_Document.startAutoRouting({
+     optimization: EPCB_AutoRoutingOptimization.COMPLETION,
+     cornerStyle: EPCB_AutoRoutingCornerStyle.DEGREE_45,
+     existingPrimitiveMode: EPCB_AutoRoutingExistingPrimitiveMode.REMOVE,
+     layers: [1, 2]
+   });
+   ```
+   轮询 `getAutoJobStatus(job.jobId)` 到 `completed`（几何只在正常结束时提交；字段是 **`state`**，不是 `status`）。`ULTRA_FAST` 引擎质量差（案例②首跑留 2 飞线 + 9 DRC 违规），不推荐；
+5. 质量门：`pcb_Drc.check(true,false,true)` 0 违规；`getRatlines()` 剩余 0；`pcb_Document.save()` 后核验 `.epcb2`。
 
 ### Phase 5 · 导出
 ```js
@@ -95,9 +147,11 @@ const gerber = await eda.pcb_ManufactureData.getGerberFile('POC_Gerber');
 await eda.sys_FileSystem.saveFileToFileSystem(path + '/POC_Gerber.zip', gerber);
 const bom = await eda.pcb_ManufactureData.getBomFile('POC_BOM', 'csv');
 const pnp = await eda.pcb_ManufactureData.getPickAndPlaceFile('POC_PnP', 'csv');
+const net = await eda.pcb_ManufactureData.getNetlistFile('POC_NET', 'Protel2');
 ```
-- 一律用 `saveFileToFileSystem`（`saveFile` 会弹对话框）；**目标文件已存在时不会覆盖**，需先删或换名。
+- 一律用 `saveFileToFileSystem`（`saveFile` 会弹对话框）；**目标文件已存在时不会覆盖**，先删或换名（可用 `sys_FileSystem.existsPathInFileSystem(path)` 预检）。
 - BOM/坐标是 UTF-16LE + TAB；Gerber 传入名字不带扩展名时落盘也没有扩展名。
+- 完整实现见 [`templates/export_all.js`](templates/export_all.js)（导出前自动查重、Gerber 直接落成 `<prefix>_Gerber.zip`）。
 
 ### Phase 6 · 截图与报告
 `zoomToBoardOutline()` → `dmt_EditorControl.getCurrentRenderedAreaImage()` → 保存 PNG；
@@ -113,6 +167,13 @@ const pnp = await eda.pcb_ManufactureData.getPickAndPlaceFile('POC_PnP', 'csv');
 | 自动布线卡在 fan-out | 确认板框已画、器件全在板内、目标 PCB 为当前激活文档 |
 | 导出文件已存在 | `saveFileToFileSystem` 返回 false，换文件名或先删除 |
 | `batchSearchDevices` 报结构错误 | 降级为单条 `lib_Device.search` |
+| 自动布线后留飞线 / DRC 报 Clearance、Connection | `ULTRA_FAST` 引擎质量差：`clearRouting('all')` 后改用 `optimization: COMPLETION`（45°）重跑，案例②③均 0 违规 0 飞线 |
+| `getAutoJobStatus` 读不到状态 | 返回字段是 `{state}`（queued/running/completed/canceled/failed），不是 `status`；progress 0–100 |
+| 原理图重建后报 `ONENETNAME`（`$1Nxx` 网络） | 旧网络标签+30 单位 stub 残留，与新标签合并：整工程重跑 `templates/create_project.js`，或用 `sch_SourcePrimitiveAttribute.removeNetLabel` 逐个清理 |
+| 原理图 DRC 报 `OBJECTOUTSIDESHEET` | A4=1170×825 单位；边缘器件的标签+stub 越框：旋转 180° 让引脚朝内，或整体内移 |
+| 板框画好后模组本体仍悬在板外 | 焊盘包围盒不含本体：改按封装 `fullBBox`（`lib_Device.search → dev.footprint → lib_Footprint.getGeometry`）求并集（见 Phase 4） |
+| `lib_Footprint.getGeometry(comp.getState_Footprint())` 返回 undefined | 拿到的 footprint 是工程内副本；必须经 `lib_Device.search(器件名)` 取系统库里的 `dev.footprint` 再查 |
+| 会话空闲 2–4 分钟后失效 | 按「大步骤整批 invoke」设计脚本；长作业（布线）先拿 `jobId` 再分次轮询，工程数据已落盘不丢 |
 
 ## 6. 质量门（必须全过才算完成）
 
@@ -136,4 +197,7 @@ const pnp = await eda.pcb_ManufactureData.getPickAndPlaceFile('POC_PnP', 'csv');
 - 官方 CLI 文档（For AI）：<https://prodocs.lceda.cn/docs/cli-for-ai.md>
 - 官方 Skill：<https://github.com/easyeda/easyeda-cli-skill>
 - 本仓库能力矩阵：[../docs/capability-matrix.md](../docs/capability-matrix.md)
-- 案例①：[../examples/555-breathing-led/](../examples/555-breathing-led/)
+- 案例① 555 呼吸灯：[../examples/555-breathing-led/](../examples/555-breathing-led/)
+- 案例② Type-C 锂电 555 呼吸灯：[../examples/lipo-555-usbc/](../examples/lipo-555-usbc/)
+- 案例③ ESP32-C3 + 0.96" OLED：[../examples/esp32c3-oled/](../examples/esp32c3-oled/)
+- 模板脚本：[templates/](templates/)（create_project / build_schematic / pcb_flow / export_all）

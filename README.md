@@ -43,8 +43,8 @@ Skill 驱动嘉立创EDA 专业版 CLI，完成：
 | # | 案例 | 状态 |
 |---|---|---|
 | ① | 555 呼吸灯（与官方练习同款，先验证工具链） | 🟨 CLI 最小闭环已跑通（2026-12-09）：工程 / 原理图 / PCB / Gerber / BOM / 坐标见 [examples/555-breathing-led](examples/555-breathing-led/) |
-| ② | 副屏小系统复现 | 未开始 |
-| ③ | 自选小板（DMR / 射频周边） | 未开始 |
+| ② | Type-C 锂电 555 呼吸灯（USB-C 5V → TP4056 → DW01 → 555） | ✅ 闭环完成（24 器件 / 20 网络，PCB DRC 0、0 飞线）见 [examples/lipo-555-usbc](examples/lipo-555-usbc/) |
+| ③ | ESP32-C3 + 0.96" I2C OLED 小板 | ✅ 闭环完成（18 器件 / 9 网络，PCB DRC 0、0 飞线）见 [examples/esp32c3-oled](examples/esp32c3-oled/) |
 
 每个案例最终提供：安装步骤、运行命令、预期结果。
 
@@ -52,7 +52,8 @@ Skill 驱动嘉立创EDA 专业版 CLI，完成：
 
 - ✅ **能力面摸底**：建工程 → 原理图 → PCB → DRC → Gerber/BOM/坐标 全链路 CLI 无人值守跑通（未登录账号）。能力矩阵与阻塞点见 [docs/capability-matrix.md](docs/capability-matrix.md)。
 - ✅ **最小闭环 POC**：案例① 555 呼吸灯，自动布通 100%、PCB DRC 0 违规，产出可直接打样的制造文件。
-- 🟨 **Skill 骨架**：[skill/SKILL.md](skill/SKILL.md)（v0.1，工作流与质量门已定义，自然语言解析与下单检查待做）。
+- ✅ **案例②③ 闭环**：Type-C 锂电 555（24 器件/20 网络）与 ESP32-C3 + OLED（18 器件/9 网络）均 PCB DRC 0、0 飞线，制造文件已归档。
+- ✅ **Skill v0.2**：[skill/SKILL.md](skill/SKILL.md)（工作流+质量门+失败处理表，常用操作抽成 [skill/templates/](skill/templates/) 四个模板脚本；自然语言解析与下单检查待做）。
 
 ## 模型兼容矩阵（目标）
 
