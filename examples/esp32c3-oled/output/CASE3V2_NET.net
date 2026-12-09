@@ -377,6 +377,126 @@ yes
 ]
 [
 DESIGNATOR
+C7
+FOOTPRINT
+C0805
+PARTTYPE
+CL21A106KAYNNNE
+DESCRIPTION
+
+Component Kind
+Standard
+Footprint
+C0805
+Designator
+C7
+LCSC Part Name
+CL21A106KAYNNNE
+Supplier Part
+C2980800
+Manufacturer
+
+Manufacturer Part
+CL21A106KAYNNNE
+Supplier Footprint
+0805
+JLCPCB Part Class
+Extended Part
+Datasheet
+
+Supplier
+LCSC
+Add into BOM
+yes
+3D Model Title
+C0805_L2.0-W1.3-H1.3
+Name
+CL21A106KAYNNNE
+Description
+
+Unique ID
+gge20
+Reuse Block
+
+Group ID
+
+Channel ID
+$1I21
+Device
+CL21A106KAYNNNE
+PCB Layer
+TopLayer
+Convert to PCB
+yes
+
+*
+]
+[
+DESIGNATOR
+C8
+FOOTPRINT
+C0603
+PARTTYPE
+CC0603KRX7R9BB104
+DESCRIPTION
+容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;
+Component Kind
+Standard
+Footprint
+C0603
+Designator
+C8
+LCSC Part Name
+100nF ±10% 50V
+Supplier Part
+C14663
+Manufacturer
+YAGEO(国巨)
+Manufacturer Part
+CC0603KRX7R9BB104
+Supplier Footprint
+0603
+JLCPCB Part Class
+Basic Part
+Datasheet
+https://item.szlcsc.com/datasheet/CC0603KRX7R9BB104/15331.html
+Supplier
+LCSC
+Add into BOM
+yes
+3D Model Title
+C0603_L1.6-W0.8-H0.8
+Value
+100nF
+Tolerance
+±10%
+Voltage Rating
+50V
+Temperature Coefficient
+X7R
+Name
+CC0603KRX7R9BB104
+Description
+容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;
+Unique ID
+gge21
+Reuse Block
+
+Group ID
+
+Channel ID
+$1I22
+Device
+CC0603KRX7R9BB104
+PCB Layer
+TopLayer
+Convert to PCB
+yes
+
+*
+]
+[
+DESIGNATOR
 J1
 FOOTPRINT
 USB-C_SMD-TYPE-C-31-M-12_1
@@ -1255,13 +1375,89 @@ yes
 
 *
 ]
+[
+DESIGNATOR
+U3
+FOOTPRINT
+SOP-16_L10.0-W3.9-P1.27-LS6.0-BL
+PARTTYPE
+CH340C
+DESCRIPTION
+应用功能:收发器;USB协议版本:USB 2.0;通道数:-;数据速率:2Mbps;
+Component Kind
+Standard
+Footprint
+SOP-16_L10.0-W3.9-P1.27-LS6.0-BL
+Designator
+U3
+LCSC Part Name
+USB转串口芯片
+Supplier Part
+C84681
+Manufacturer
+WCH(沁恒)
+Manufacturer Part
+CH340C
+Supplier Footprint
+SOP-16
+JLCPCB Part Class
+Extended Part
+Datasheet
+https://item.szlcsc.com/datasheet/CH340C/85852.html
+Supplier
+LCSC
+Add into BOM
+yes
+3D Model Title
+SOP-16_L9.9-W3.9-H1.5-LS6.0-P1.27
+Applications Function
+收发器
+USB Protocol
+USB 2.0
+Number of Channels
+-
+Voltage - Supply
+3.3V；5V
+Data Rate
+2Mbps
+Operating Temperature
+-20℃~+70℃
+Current - Supply
+7mA
+Quiescent Supply Current
+50uA
+Features
+可编程波特率；内置时钟发生器；上电复位
+Name
+CH340C
+Description
+应用功能:收发器;USB协议版本:USB 2.0;通道数:-;数据速率:2Mbps;
+Unique ID
+gge19
+Reuse Block
+
+Group ID
+
+Channel ID
+$1I20
+Device
+CH340C
+PCB Layer
+TopLayer
+Convert to PCB
+yes
+
+*
+]
 (
 VBUS 
 C1-1 CL21A106KAYNNNE-1 Passive 
 C2-1 CC0603KRX7R9BB104-1 Passive 
+C8-1 CC0603KRX7R9BB104-1 Passive 
 J1-B4A9 TYPE-C-31-M-12-B4A9 Passive 
 J1-A4B9 TYPE-C-31-M-12-A4B9 Passive 
 U1-3 AMS1117-3.3_C6186-3 Passive 
+U3-16 CH340C-16 Passive 
 )
 (
 GND 
@@ -1271,6 +1467,8 @@ C3-2 CL21A226MAQNNNE-2 Passive
 C4-2 CC0603KRX7R9BB104-2 Passive 
 C5-2 CC0603KRX7R9BB104-2 Passive 
 C6-2 CL10A105KB8NNNC-2 Passive 
+C7-2 CL21A106KAYNNNE-2 Passive 
+C8-2 CC0603KRX7R9BB104-2 Passive 
 J1-1 TYPE-C-31-M-12-1 Passive 
 J1-2 TYPE-C-31-M-12-2 Passive 
 J1-3 TYPE-C-31-M-12-3 Passive 
@@ -1305,6 +1503,7 @@ U2-50 ESP32-C3-MINI-1-50 Passive
 U2-51 ESP32-C3-MINI-1-51 Passive 
 U2-52 ESP32-C3-MINI-1-52 Passive 
 U2-53 ESP32-C3-MINI-1-53 Passive 
+U3-1 CH340C-1 Passive 
 )
 (
 3V3 
@@ -1328,9 +1527,26 @@ SW1-1 TS-1187A-B-A-B-1 Passive
 U2-8 ESP32-C3-MINI-1-8 Passive 
 )
 (
+V3CH 
+C7-1 CL21A106KAYNNNE-1 Passive 
+U3-4 CH340C-4 Passive 
+)
+(
 CC1N 
 J1-A5 TYPE-C-31-M-12-A5 Passive 
 R1-1 0603WAF5101T5E-1 Passive 
+)
+(
+USBDN 
+J1-B7 TYPE-C-31-M-12-B7 Passive 
+J1-A7 TYPE-C-31-M-12-A7 Passive 
+U3-6 CH340C-6 Passive 
+)
+(
+USBDP 
+J1-A6 TYPE-C-31-M-12-A6 Passive 
+J1-B6 TYPE-C-31-M-12-B6 Passive 
+U3-5 CH340C-5 Passive 
 )
 (
 CC2N 
@@ -1354,4 +1570,14 @@ BOOTN
 R6-2 0603WAF1002T5E-2 Passive 
 SW2-1 TS-1187A-B-A-B-1 Passive 
 U2-23 ESP32-C3-MINI-1-23 Passive 
+)
+(
+U0RXD 
+U2-30 ESP32-C3-MINI-1-30 Passive 
+U3-2 CH340C-2 Passive 
+)
+(
+U0TXD 
+U2-31 ESP32-C3-MINI-1-31 Passive 
+U3-3 CH340C-3 Passive 
 )

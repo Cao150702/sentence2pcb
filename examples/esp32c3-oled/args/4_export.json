@@ -1,0 +1,5 @@
+{
+  "pcbUuid": "<PCB_UUID>",
+  "outDir": "/abs/path/to/exports",
+  "prefix": "CASE3V2"
+}
